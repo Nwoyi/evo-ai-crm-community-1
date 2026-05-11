@@ -90,6 +90,7 @@ class ApplicationMailer < ActionMailer::Base
 
   def apply_dynamic_delivery_settings
     return unless @dynamic_delivery_method
+    return if message.delivery_method.settings[:authentication].to_s == 'xoauth2'
 
     options = @dynamic_delivery_options || {}
 

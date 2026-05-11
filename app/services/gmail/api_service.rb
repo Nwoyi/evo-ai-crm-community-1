@@ -78,6 +78,11 @@ class Gmail::ApiService
 
       # Handle base64 decoding with padding if needed
       raw_data = message.raw
+      if raw_data.include?('From:') || raw_data.include?('from:')
+        raw_data.force_encoding('ASCII-8BIT')
+        return raw_data
+      end
+
       # Add padding if needed (base64 strings should be multiples of 4)
       raw_data += '=' * (4 - raw_data.length % 4) if raw_data.length % 4 != 0
 

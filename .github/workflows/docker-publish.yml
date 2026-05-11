@@ -2,14 +2,15 @@ name: Build & Publish Docker Image
 
 on:
   push:
-    branches: [main, develop]
+    branches: ["**"]
     tags: ["v*.*.*"]
 
 permissions:
   contents: read
+  packages: write
 
 env:
-  IMAGE_NAME: evoapicloud/evo-ai-crm-community
+  IMAGE_NAME: ghcr.io/nwoyi/evo-ai-crm-community-1
 
 jobs:
   build:
@@ -32,8 +33,9 @@ jobs:
 
       - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push by digest
         id: build
@@ -81,8 +83,9 @@ jobs:
 
       - uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Resolve tags
         id: tags
@@ -93,15 +96,17 @@ jobs:
         run: |
           IMAGE="${{ env.IMAGE_NAME }}"
           SHA_SHORT="${GH_SHA:0:7}"
-          TAGS=""
+          TAGS="${IMAGE}:sha-${GH_SHA}"
 
           if [[ "${GH_REF}" == refs/tags/v* ]]; then
             VERSION="${GH_REF_NAME#v}"
-            TAGS="${IMAGE}:${VERSION},${IMAGE}:latest"
+            TAGS="${TAGS},${IMAGE}:${VERSION},${IMAGE}:latest"
           elif [[ "${GH_REF}" == refs/heads/main ]]; then
-            TAGS="${IMAGE}:latest,${IMAGE}:main-${SHA_SHORT}"
+            TAGS="${TAGS},${IMAGE}:latest,${IMAGE}:main-${SHA_SHORT}"
+          elif [[ "${GH_REF}" == refs/heads/dev ]]; then
+            TAGS="${TAGS},${IMAGE}:dev,${IMAGE}:dev-${SHA_SHORT}"
           elif [[ "${GH_REF}" == refs/heads/develop ]]; then
-            TAGS="${IMAGE}:develop,${IMAGE}:develop-${SHA_SHORT}"
+            TAGS="${TAGS},${IMAGE}:develop,${IMAGE}:develop-${SHA_SHORT}"
           fi
 
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
