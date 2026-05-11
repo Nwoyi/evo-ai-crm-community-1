@@ -68,24 +68,57 @@ class Channel::Email < ApplicationRecord
   end
 
   def push_enabled?
-    google? && provider_config['push_enabled'] == true
+    google? && provider_config.to_h['push_enabled'] == true
+  end
+
+  def push_watch_active?
+    gmail_push_configured? && push_enabled? && provider_config.to_h['watch_history_id'].present?
   end
 
   def use_push_notifications?
-    push_enabled?
+    push_watch_active?
+  end
+
+  def google_oauth_polling_available?
+    google? && provider_config.to_h['refresh_token'].present?
+  end
+
+  def configure_google_imap_fallback!
+    return unless google?
+
+    update!(
+      imap_enabled: true,
+      imap_address: 'imap.gmail.com',
+      imap_port: 993,
+      imap_login: email,
+      imap_enable_ssl: true,
+      provider_config: provider_config.to_h.except('watch_history_id', 'watch_expiration', 'watch_topic').merge('push_enabled' => false)
+    )
+  end
+
+  def gmail_push_configured?
+    return false unless google?
+    return false unless ENV.fetch('GMAIL_PUSH_MODE', 'enabled') == 'enabled'
+
+    ENV['GCP_PROJECT_ID'].present?
   end
 
   def enable_push!
     Rails.logger.info "[GMAIL_PUSH] enable_push! called for #{email} - google?: #{google?}"
     return unless google?
 
-    if push_enabled?
-      Rails.logger.info "[GMAIL_PUSH] Push already enabled for #{email}, skipping"
-      return
+    unless gmail_push_configured?
+      Rails.logger.warn "[GMAIL_PUSH] Pub/Sub is not configured for #{email}; using Gmail OAuth IMAP polling"
+      configure_google_imap_fallback!
+      return false
     end
 
-    # Enable push in provider_config
-    current_config = provider_config || {}
+    if push_watch_active?
+      Rails.logger.info "[GMAIL_PUSH] Push already enabled for #{email}, skipping"
+      return true
+    end
+
+    current_config = provider_config.to_h
     Rails.logger.info "[GMAIL_PUSH] Current provider_config before merge: #{current_config.inspect}"
     updated_config = current_config.merge('push_enabled' => true)
     Rails.logger.info "[GMAIL_PUSH] Updated provider_config after merge: #{updated_config.inspect}"
@@ -101,6 +134,11 @@ class Channel::Email < ApplicationRecord
     gmail_service.watch_mailbox
 
     Rails.logger.info "[GMAIL_PUSH] Push notifications enabled for #{email}"
+    true
+  rescue StandardError => e
+    Rails.logger.error "[GMAIL_PUSH] Failed to enable push for #{email}: #{e.message}; falling back to Gmail OAuth IMAP polling"
+    configure_google_imap_fallback!
+    false
   end
 
   def disable_push!
@@ -112,7 +150,7 @@ class Channel::Email < ApplicationRecord
 
     # Disable push in provider_config
     update!(
-      provider_config: (provider_config || {}).merge('push_enabled' => false)
+      provider_config: provider_config.to_h.merge('push_enabled' => false)
     )
 
     Rails.logger.info "[GMAIL_PUSH] Push notifications disabled for #{email}"

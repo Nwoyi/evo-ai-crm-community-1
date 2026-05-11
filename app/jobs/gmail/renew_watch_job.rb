@@ -10,6 +10,12 @@ class Gmail::RenewWatchJob < ApplicationJob
     Channel::Email.where(provider: 'google').find_each do |channel|
       next unless channel.push_enabled?
 
+      unless channel.gmail_push_configured?
+        Rails.logger.warn "[GMAIL_PUSH] Pub/Sub is not configured for #{channel.email}; disabling push and using Gmail OAuth IMAP polling"
+        channel.configure_google_imap_fallback!
+        next
+      end
+
       renew_watch_for_channel(channel)
       renewed_count += 1
     rescue StandardError => e
@@ -41,6 +47,9 @@ class Gmail::RenewWatchJob < ApplicationJob
   rescue OAuth2::Error => e
     Rails.logger.error "[GMAIL_PUSH] OAuth error for #{channel.email}: #{e.message}"
     channel.authorization_error!
+    raise
+  rescue StandardError
+    channel.configure_google_imap_fallback!
     raise
   end
 end

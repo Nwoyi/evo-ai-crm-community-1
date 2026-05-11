@@ -124,6 +124,11 @@ class Api::V1::Google::AuthorizationsController < Api::V1::BaseController
       )
       channel_email.update!(
         provider: 'google',
+        imap_enabled: true,
+        imap_address: 'imap.gmail.com',
+        imap_port: 993,
+        imap_login: user_email,
+        imap_enable_ssl: true,
         provider_config: merged_config
       )
 
@@ -137,6 +142,11 @@ class Api::V1::Google::AuthorizationsController < Api::V1::BaseController
         channel_email = Channel::Email.create!(
           email: user_email,
           provider: 'google',
+          imap_enabled: true,
+          imap_address: 'imap.gmail.com',
+          imap_port: 993,
+          imap_login: user_email,
+          imap_enable_ssl: true,
           provider_config: {
             access_token: parsed_body['access_token'],
             refresh_token: parsed_body['refresh_token'],

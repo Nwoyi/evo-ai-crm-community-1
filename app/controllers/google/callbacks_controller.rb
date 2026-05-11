@@ -15,6 +15,11 @@ class Google::CallbacksController < OauthCallbackController
     )
     channel_email.update!(
       provider: provider_name,
+      imap_enabled: true,
+      imap_address: 'imap.gmail.com',
+      imap_port: 993,
+      imap_login: users_data['email'],
+      imap_enable_ssl: true,
       provider_config: merged_config
     )
   end

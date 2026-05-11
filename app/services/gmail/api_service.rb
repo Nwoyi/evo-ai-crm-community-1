@@ -402,6 +402,8 @@ class Gmail::ApiService
 
   def default_topic_name
     project_id = ENV['GCP_PROJECT_ID']
+    raise ArgumentError, 'GCP_PROJECT_ID is required when Gmail push mode is enabled' if project_id.blank?
+
     topic = ENV.fetch('GMAIL_PUBSUB_TOPIC', 'gmail-notifications')
     "projects/#{project_id}/topics/#{topic}"
   end

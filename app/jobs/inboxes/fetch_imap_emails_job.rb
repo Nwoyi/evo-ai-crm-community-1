@@ -33,7 +33,7 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     return false if channel.reauthorization_required?
     return false if channel.use_push_notifications? # Skip IMAP if push is enabled
 
-    channel.imap_enabled?
+    channel.imap_enabled? || channel.google_oauth_polling_available?
   end
 
   def determine_lock_timeout(channel)
